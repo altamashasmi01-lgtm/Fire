@@ -1,0 +1,6 @@
+{
+  "name": "Ricochet Dead",
+  "description": "A 300-level 2D ricochet physics puzzle shooter across 6 chapters with chain-reaction barrels, falling crates, breakable glass walls, angled ramps, moving doors, saw blades, and teleporters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

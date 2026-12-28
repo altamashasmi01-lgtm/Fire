@@ -1,0 +1,9 @@
+{
+  "appId": "com.altmus.ricochetdead",
+  "appName": "Ricochet Dead",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
