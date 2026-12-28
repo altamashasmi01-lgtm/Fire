@@ -355,7 +355,14 @@ function generateLevel(id: number): LevelDef {
   }
 
   let hintAngle = 0;
-  let ammo = Math.min(7, 4 + Math.floor(tier / 2) + (idxInChapter % 3 === 0 ? 1 : 0));
+  // Tight, skill-rewarding ammo: 3-4 shots (2-3 for overpowered saw blades) so every bounce matters!
+  let ammo = chapter === 5
+    ? 3
+    : id <= 18
+      ? 4
+      : tier >= 4
+        ? 4
+        : 3;
   const ammoType = chapter === 5 ? 'saw' : 'bullet';
 
   const wallKind: WallDef['kind'] =
@@ -366,219 +373,314 @@ function generateLevel(id: number): LevelDef {
     chapter === 5 ? 'pipe' : 'bulkhead';
 
   if (chapter === 1) {
-    // City Street: walls & explosive barrel chains
-    const pattern = idxInChapter % 3;
+    // City Street (11-50): true ricochet puzzles with bunkers, overhangs, shields, glass & hanging crates!
+    const pattern = idxInChapter % 5;
+
     if (pattern === 0) {
-      // Overhead beam ricochet into barrel + zombies behind low wall
-      const wallX = 480 + Math.round(rng() * 110);
-      const wallH = 160 + Math.round(rng() * 75);
-      walls.push({ x: wallX, y: FLOOR_Y - wallH, w: 38, h: wallH, kind: wallKind });
-      const beamY = 230 + Math.round(rng() * 90);
-      const beamX = wallX - 90;
-      const beamW = 280 + Math.round(rng() * 80);
-      walls.push({ x: beamX, y: beamY, w: beamW, h: 30, kind: 'steel' });
+      // Shielded Bunker + Narrow Ceiling Bounce Slot
+      const wallX = 470 + Math.round(rng() * 90);
+      const wallH = 215 + Math.round(rng() * 75);
+      walls.push({ x: wallX, y: FLOOR_Y - wallH, w: 42, h: wallH, kind: 'brick' });
+      // Roof canopy blocking high lazy arcs
+      const roofY = 170 + Math.round(rng() * 55);
+      walls.push({ x: wallX - 110, y: roofY, w: 300, h: 32, kind: 'steel' });
+      // Right baffle wall catching overshoots
+      const rightBaffleX = Math.min(1090, wallX + 490);
+      walls.push({ x: rightBaffleX, y: 310, w: 36, h: 170, kind: 'concrete' });
 
-      const hitX = beamX + beamW * 0.45;
-      const hitY = beamY + 30;
+      const hitX = wallX + 45;
+      const hitY = roofY + 32;
       hintAngle = aimAngleDeg(shoulderX, shoulderY, hitX, hitY);
-      const slope = (hitY - shoulderY) / Math.max(1, hitX - shoulderX);
-      const landX = Math.max(wallX + 120, Math.min(1110, hitX + (FLOOR_Y - 22 - hitY) / Math.max(0.25, Math.abs(slope))));
 
-      barrels.push({ x: landX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: Math.max(wallX + 75, landX - 68), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-      zombies.push({ x: Math.min(1180, landX + 68), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
+      const zoneX = Math.min(1030, wallX + 260);
+      barrels.push({ x: zoneX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      zombies.push({ x: zoneX - 74, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+      zombies.push({ x: Math.min(1185, zoneX + 74), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
       if (tier >= 1) {
-        barrels.push({ x: Math.min(1195, landX + 120), y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-        zombies.push({ x: Math.min(1205, landX - 125), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-      }
-    } else if (pattern === 1) {
-      // Barrel chain domino line
-      const startX = 520 + Math.round(rng() * 90);
-      const count = 2 + Math.min(3, 1 + Math.floor(tier / 2));
-      for (let i = 0; i < count; i++) {
-        const bx = Math.min(1140, startX + i * 116);
-        barrels.push({ x: bx, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-        zombies.push({ x: Math.min(1190, bx + 56), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: (i % 3) as 0 | 1 | 2 });
+        // Extra zombie tucked on top of the baffle wall!
+        walls.push({ x: rightBaffleX - 65, y: 310, w: 120, h: 24, kind: 'steel' });
+        zombies.push({ x: rightBaffleX - 6, y: 286, shielded: tier >= 3, shieldDir: 'left', variant: 2 });
       }
       if (tier >= 2) {
-        walls.push({ x: 400, y: 310, w: 180, h: 26, kind: 'concrete' });
-        zombies.push({ x: 490, y: 286, variant: 2 });
+        zombies.push({ x: wallX + 95, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
       }
-      hintAngle = aimAngleDeg(shoulderX, shoulderY, barrels[0].x, barrels[0].y);
+    } else if (pattern === 1) {
+      // U-Shaped Fortress Box: zombies protected from the front AND top!
+      const boxX = 630 + Math.round(rng() * 110);
+      const boxW = 330;
+      const boxH = 225;
+      const boxTop = FLOOR_Y - boxH;
+      // Front wall
+      walls.push({ x: boxX, y: boxTop, w: 36, h: boxH, kind: 'brick' });
+      // Overhanging ceiling slab leaving only a right-side entry window
+      walls.push({ x: boxX, y: boxTop, w: boxW - 40, h: 28, kind: 'concrete' });
+      // Optional front shield divider in mid-air blocking shallow shots
+      walls.push({ x: 430, y: 320, w: 34, h: 170, kind: 'steel' });
+
+      // Bounce off upper-right angled steel ramp straight into fortress opening!
+      const rampX = Math.min(1150, boxX + boxW + 45);
+      const rampY = 235 + Math.round(rng() * 45);
+      ramps.push({ x1: rampX - 65, y1: rampY - 65, x2: rampX + 65, y2: rampY + 65, thickness: 18 });
+
+      const innerMid = boxX + boxW * 0.55;
+      barrels.push({ x: innerMid, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      zombies.push({ x: boxX + 90, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+      zombies.push({ x: boxX + 245, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: tier >= 2, shieldDir: 'right', variant: 1 });
+      if (tier >= 1) {
+        // Bonus zombie standing on the roof of the fortress
+        zombies.push({ x: boxX + 145, y: boxTop - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
+      }
+      hintAngle = aimAngleDeg(shoulderX, shoulderY, rampX, rampY);
+    } else if (pattern === 2) {
+      // Split-Level Tactical Crossfire (tough bunker + hanging crate + high catwalk + steel ramp!)
+      const divX = 480 + Math.round(rng() * 60);
+      walls.push({ x: divX, y: FLOOR_Y - 230, w: 40, h: 230, kind: 'brick' });
+      // Low concrete pillbox overhead covering the right floor barrel (leaving the left crate drop shaft open!)
+      walls.push({ x: divX + 295, y: 425, w: 190, h: 26, kind: 'concrete' });
+      // Upper steel catwalk on the right
+      const catX = Math.min(920, divX + 350);
+      const catY = 290 + Math.round(rng() * 40);
+      walls.push({ x: catX, y: catY, w: 230, h: 26, kind: 'steel' });
+
+      // Angled reflector ramp high on left-center to bank down onto crate/catwalk
+      const rampX = divX + 270;
+      const rampY = 140;
+      ramps.push({ x1: rampX - 70, y1: rampY + 55, x2: rampX + 70, y2: rampY - 55, thickness: 18 });
+
+      // Hanging wooden crate inside mid-bay ready to crush shielded zombie
+      crates.push({ x: divX + 195, y: 270, w: 76, h: 56, hanging: true, ropeTopY: 28 });
+
+      // Lower bunker zombies (one shielded!)
+      zombies.push({ x: divX + 185, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+      zombies.push({ x: divX + 295, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
+      barrels.push({ x: divX + 360, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+
+      // Upper catwalk shielded zombie + barrel!
+      zombies.push({ x: catX + 65, y: catY - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
+      zombies.push({ x: catX + 175, y: catY - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
+      barrels.push({ x: catX + 120, y: catY - BARREL_DEFAULT_RADIUS });
+
+      // Extra back corner zombie on higher tiers
+      if (tier >= 2) {
+        zombies.push({ x: 1165, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
+      }
+      hintAngle = aimAngleDeg(shoulderX, shoulderY, divX + 233, 180);
+    } else if (pattern === 3) {
+      // Twin-Wall Chimney Bounce + Glass Cage
+      const w1X = 460 + Math.round(rng() * 50);
+      const w2X = w1X + 250 + Math.round(rng() * 40);
+      // Tall left pillar leaving ceiling bounce lane
+      walls.push({ x: w1X, y: 290, w: 38, h: FLOOR_Y - 290, kind: 'concrete' });
+      // Upper drop curtain leaving middle narrow slot
+      walls.push({ x: w2X, y: 28, w: 38, h: 330, kind: 'brick' });
+      // Glass barrier guarding the inner target bay
+      glass.push({ x: w2X + 10, y: 358, w: 18, h: FLOOR_Y - 358, hp: 1 });
+
+      // Overhead bounce shelf inside the chimney
+      walls.push({ x: w1X + 20, y: 180, w: w2X - w1X - 20, h: 26, kind: 'steel' });
+
+      const innerX = Math.min(1090, w2X + 190);
+      barrels.push({ x: innerX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      zombies.push({ x: w2X + 95, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+      zombies.push({ x: Math.min(1190, innerX + 75), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
+      // Mid-chimney zombie crushed by hanging crate
+      crates.push({ x: w1X + 95, y: 280, w: 72, h: 54, hanging: true, ropeTopY: 206 });
+      zombies.push({ x: w1X + 131, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: tier >= 2, shieldDir: 'left', variant: 2 });
+
+      hintAngle = aimAngleDeg(shoulderX, shoulderY, w1X + 131, 206);
     } else {
-      // Elevated zombie ledge + wall bounce back into barrel
-      const ledgeY = 360 + Math.round(rng() * 90);
-      const ledgeX = 640 + Math.round(rng() * 140);
-      walls.push({ x: ledgeX, y: ledgeY, w: 280, h: 28, kind: wallKind });
-      const bX = ledgeX + 140;
-      barrels.push({ x: bX, y: ledgeY - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: ledgeX + 70, y: ledgeY - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-      zombies.push({ x: ledgeX + 210, y: ledgeY - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
-      barrels.push({ x: ledgeX + 110, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: ledgeX + 190, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-      hintAngle = aimAngleDeg(shoulderX, shoulderY, bX, ledgeY - BARREL_DEFAULT_RADIUS);
+      // Back-Wall Ambush: double shielded squad + low ceiling tunnel forcing true right-wall bank!
+      const tunnelX = 510 + Math.round(rng() * 70);
+      walls.push({ x: tunnelX, y: 390, w: 320, h: 28, kind: 'concrete' });
+      // Left riser blocking floor-level shots straight at shields
+      walls.push({ x: tunnelX - 80, y: FLOOR_Y - 135, w: 34, h: 135, kind: 'brick' });
+      // Bonus upper perch
+      walls.push({ x: tunnelX + 90, y: 250, w: 180, h: 24, kind: 'steel' });
+
+      const zBase = tunnelX + 110;
+      zombies.push({ x: zBase, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+      zombies.push({ x: zBase + 130, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
+      barrels.push({ x: zBase + 225, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      zombies.push({ x: tunnelX + 180, y: 226, variant: 0 });
+      if (tier >= 2) {
+        // High angled ceiling block forcing tight angle
+        walls.push({ x: 870, y: 120, w: 36, h: 145, kind: 'steel' });
+      }
+      // Classic ceiling -> right wall -> back-into-shields bank shot!
+      hintAngle = -38;
     }
   } else if (chapter === 2) {
-    // Factory: angled steel ramps & falling crates
-    const useDoubleRamp = idxInChapter % 2 === 0;
-    const targetX = 820 + Math.round(rng() * 180);
+    // Factory (51-100): tougher steel ramps, bunker walls, dual hanging crates & shielded workers
+    const pattern = idxInChapter % 3;
+    const targetX = 820 + Math.round(rng() * 140);
 
-    if (useDoubleRamp) {
-      const rampY = 170 + Math.round(rng() * 90);
-      walls.push({ x: 490, y: 360, w: 38, h: FLOOR_Y - 360, kind: 'steel' });
-      // Ramp angled to deflect shot downward
+    if (pattern === 0) {
+      // Double-ramp zig-zag bunker drop
+      walls.push({ x: 460, y: 330, w: 40, h: FLOOR_Y - 330, kind: 'steel' });
+      walls.push({ x: 640, y: 28, w: 36, h: 270, kind: 'steel' });
+      const rampY = 175 + Math.round(rng() * 65);
       ramps.push({ x1: targetX - 75, y1: rampY - 75, x2: targetX + 75, y2: rampY + 75, thickness: 18 });
-      // Crate hanging slightly right of divider? Put barrel below ramp
+      // Breakable glass canopy over the barrel so the ramp shot smashes straight through!
+      glass.push({ x: targetX - 110, y: 430, w: 145, h: 18, hp: 1 });
+
       barrels.push({ x: targetX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: targetX - 70, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-      zombies.push({ x: targetX + 70, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-      if (tier >= 1) {
-        crates.push({ x: targetX - 210, y: 240, w: 74, h: 56, hanging: true, ropeTopY: 28 });
-        zombies.push({ x: targetX - 173, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
-      }
+      zombies.push({ x: targetX - 75, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+      zombies.push({ x: Math.min(1180, targetX + 75), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'right', variant: 2 });
+      crates.push({ x: targetX - 205, y: 250, w: 74, h: 54, hanging: true, ropeTopY: 28 });
+      zombies.push({ x: targetX - 168, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
       hintAngle = aimAngleDeg(shoulderX, shoulderY, targetX, rampY);
+    } else if (pattern === 1) {
+      // Twin-bunker rope drop with glass skylight + shield guard
+      const bunkerX = 520 + Math.round(rng() * 80);
+      walls.push({ x: bunkerX, y: FLOOR_Y - 195, w: 38, h: 195, kind: 'steel' });
+      walls.push({ x: bunkerX + 240, y: FLOOR_Y - 150, w: 36, h: 150, kind: 'steel' });
+
+      const crateX = bunkerX + 95;
+      const crateY = 230 + Math.round(rng() * 50);
+      crates.push({ x: crateX, y: crateY, w: 82, h: 58, hanging: true, ropeTopY: 28 });
+      zombies.push({ x: crateX + 18, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+      zombies.push({ x: crateX + 68, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
+
+      const secondX = Math.min(1080, bunkerX + 335);
+      crates.push({ x: secondX, y: crateY - 20, w: 76, h: 56, hanging: true, ropeTopY: 28 });
+      zombies.push({ x: secondX + 38, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
+      barrels.push({ x: secondX - 52, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      glass.push({ x: bunkerX + 38, y: 390, w: 202, h: 18, hp: 1 });
+      hintAngle = aimAngleDeg(shoulderX, shoulderY, crateX + 41, crateY - 70);
     } else {
-      // Rope-cut falling crate puzzle over shielded/bunkered zombies
-      const bunkerX = 560 + Math.round(rng() * 90);
-      walls.push({ x: bunkerX, y: FLOOR_Y - 125, w: 36, h: 125, kind: 'steel' });
-      const crateX = bunkerX + 120;
-      const crateY = 230 + Math.round(rng() * 60);
-      crates.push({ x: crateX, y: crateY, w: 80, h: 58, hanging: true, ropeTopY: 28 });
-      zombies.push({ x: crateX + 20, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-      zombies.push({ x: crateX + 64, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
-
-      const secondX = Math.min(1090, crateX + 230);
-      crates.push({ x: secondX, y: crateY + 20, w: 74, h: 56, hanging: true, ropeTopY: 28 });
-      zombies.push({ x: secondX + 36, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-      barrels.push({ x: secondX - 58, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-
-      hintAngle = aimAngleDeg(shoulderX, shoulderY, crateX + 40, crateY - 60);
+      // Bank off ceiling onto 45° steel deflector into low bay
+      const wallX = 580;
+      walls.push({ x: wallX, y: 350, w: 40, h: FLOOR_Y - 350, kind: 'steel' });
+      walls.push({ x: 360, y: 170, w: 260, h: 28, kind: 'steel' });
+      ramps.push({ x1: 930, y1: 150, x2: 1090, y2: 310, thickness: 18 });
+      zombies.push({ x: 760, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+      zombies.push({ x: 960, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
+      zombies.push({ x: 1060, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'right', variant: 2 });
+      barrels.push({ x: 1010, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      hintAngle = aimAngleDeg(shoulderX, shoulderY, 1010, 230);
     }
   } else if (chapter === 3) {
-    // Graveyard: breakable glass walls & shielded zombies
-    const g1X = 480 + Math.round(rng() * 70);
-    const g2X = g1X + 260 + Math.round(rng() * 60);
-    walls.push({ x: g1X - 10, y: 28, w: 40, h: 310, kind: 'stone' });
-    glass.push({ x: g1X, y: 338, w: 20, h: FLOOR_Y - 338, hp: 1 });
+    // Graveyard (101-150): crypt glass mazes, shielded undead & back-wall bank vaults
+    const g1X = 460 + Math.round(rng() * 70);
+    const g2X = g1X + 260 + Math.round(rng() * 55);
+    walls.push({ x: g1X - 10, y: 28, w: 40, h: 315, kind: 'stone' });
+    glass.push({ x: g1X, y: 343, w: 20, h: FLOOR_Y - 343, hp: 1 });
 
-    glass.push({ x: g2X, y: 420, w: 20, h: FLOOR_Y - 420, hp: 1 });
-    walls.push({ x: g2X - 10, y: 370, w: 40, h: 50, kind: 'stone' });
+    // Thick middle tomb roof forcing tight bank angles
+    walls.push({ x: g1X + 40, y: 420, w: g2X - g1X - 50, h: 28, kind: 'stone' });
+    glass.push({ x: g2X, y: 430, w: 20, h: FLOOR_Y - 430, hp: 1 });
+    walls.push({ x: g2X - 10, y: 310, w: 40, h: 120, kind: 'stone' });
 
     const barrelX = g1X + 145;
     barrels.push({ x: barrelX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-    zombies.push({ x: barrelX - 64, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
-    zombies.push({ x: Math.min(g2X - 42, barrelX + 76), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-    zombies.push({ x: Math.min(1170, g2X + 120), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: tier >= 1, shieldDir: 'left', variant: 2 });
-    if (tier >= 2) {
-      barrels.push({ x: Math.min(1110, g2X + 64), y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+    zombies.push({ x: barrelX - 68, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+    zombies.push({ x: Math.min(g2X - 42, barrelX + 76), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: tier >= 1, shieldDir: 'left', variant: 0 });
+    zombies.push({ x: Math.min(1170, g2X + 115), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
+    zombies.push({ x: g1X + 140, y: 396, variant: 0 });
+    if (tier >= 1) {
+      barrels.push({ x: Math.min(1110, g2X + 60), y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
     }
     hintAngle = aimAngleDeg(shoulderX, shoulderY, barrelX, FLOOR_Y - BARREL_DEFAULT_RADIUS);
   } else if (chapter === 4) {
-    // Subway: moving platforms & door switches
+    // Subway (151-200): faster moving blockers, switch puzzles & armored doors
     const doorId = `door_${id}`;
     const doorX = 760 + Math.round(rng() * 60);
-    walls.push({ x: doorX, y: 28, w: 34, h: 340, kind: 'concrete' });
+    walls.push({ x: doorX, y: 28, w: 36, h: 350, kind: 'concrete' });
     doors.push({
       id: doorId,
-      x: doorX + 4,
-      y: 368,
+      x: doorX + 5,
+      y: 378,
       w: 26,
-      h: FLOOR_Y - 368,
+      h: FLOOR_Y - 378,
       openOffsetX: 0,
-      openOffsetY: -(FLOOR_Y - 368) + 20,
+      openOffsetY: -(FLOOR_Y - 378) + 20,
     });
 
-    const swX = 520 + Math.round(rng() * 140);
-    const swY = 170 + Math.round(rng() * 90);
-    switches.push({ id: `sw_${id}`, x: swX, y: swY, r: 22, doorId });
+    // Overhead baffle shielding the switch so players must bank off ceiling or wait for platform gap!
+    const swX = 560 + Math.round(rng() * 110);
+    const swY = 175 + Math.round(rng() * 80);
+    walls.push({ x: swX - 110, y: swY + 55, w: 120, h: 24, kind: 'concrete' });
+    switches.push({ id: `sw_${id}`, x: swX, y: swY, r: 20, doorId });
 
-    const platX = 430 + Math.round(rng() * 100);
+    const platX = 410 + Math.round(rng() * 90);
     movingPlatforms.push({
       x: platX,
       y: 420,
-      w: 140,
-      h: 22,
+      w: 145,
+      h: 24,
       ax: platX,
-      ay: 310,
+      ay: 260,
       bx: platX,
-      by: 540,
-      speed: 72 + tier * 10,
+      by: 550,
+      speed: 98 + tier * 16,
       phase: rng() * Math.PI * 2,
     });
 
     barrels.push({ x: doorX + 150, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-    zombies.push({ x: doorX + 90, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-    zombies.push({ x: doorX + 210, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
-    if (tier >= 1) {
-      zombies.push({ x: 640, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-    }
-    if (idxInChapter % 2 === 1) {
-      ramps.push({ x1: 980, y1: 150, x2: 1120, y2: 290, thickness: 18 });
-    }
+    zombies.push({ x: doorX + 86, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+    zombies.push({ x: doorX + 218, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
+    zombies.push({ x: 635, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: tier >= 1, shieldDir: 'left', variant: 2 });
+    ramps.push({ x1: 990, y1: 140, x2: 1130, y2: 280, thickness: 18 });
     hintAngle = aimAngleDeg(shoulderX, shoulderY, swX, swY);
   } else if (chapter === 5) {
-    // Rooftops: bouncing saw blades (special ammo) tearing through multi-zombie lineups!
-    const lowBlockX = 500 + Math.round(rng() * 80);
-    walls.push({ x: lowBlockX, y: FLOOR_Y - 190, w: 38, h: 190, kind: 'pipe' });
-    const rampX = 820 + Math.round(rng() * 140);
-    const rampY = 200 + Math.round(rng() * 70);
+    // Rooftops (201-250): saw-blade ricochet gauntlets with twin blockers & shielded squads
+    const lowBlockX = 470 + Math.round(rng() * 70);
+    walls.push({ x: lowBlockX, y: FLOOR_Y - 220, w: 40, h: 220, kind: 'pipe' });
+    walls.push({ x: lowBlockX + 160, y: 28, w: 36, h: 210, kind: 'pipe' });
+    const rampX = 830 + Math.round(rng() * 130);
+    const rampY = 195 + Math.round(rng() * 65);
     ramps.push({ x1: rampX - 75, y1: rampY - 75, x2: rampX + 75, y2: rampY + 75, thickness: 18 });
 
-    glass.push({ x: 670, y: 400, w: 18, h: FLOOR_Y - 400, hp: 1 });
+    glass.push({ x: 685, y: 390, w: 18, h: FLOOR_Y - 390, hp: 1 });
     barrels.push({ x: rampX, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-    zombies.push({ x: rampX - 110, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-    zombies.push({ x: rampX + 80, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 1 });
-    zombies.push({ x: rampX - 50, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
-    if (tier >= 2) {
-      crates.push({ x: rampX - 160, y: 240, w: 72, h: 54, hanging: true, ropeTopY: 28 });
-      zombies.push({ x: Math.min(1180, rampX + 165), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
-    }
-    ammo = Math.max(3, ammo - 1); // Saw blades are extra powerful
+    zombies.push({ x: rampX - 105, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+    zombies.push({ x: rampX + 82, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'right', variant: 1 });
+    zombies.push({ x: rampX - 42, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 2 });
+    crates.push({ x: rampX - 170, y: 230, w: 72, h: 54, hanging: true, ropeTopY: 28 });
+    zombies.push({ x: Math.min(1185, rampX + 160), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
     hintAngle = aimAngleDeg(shoulderX, shoulderY, rampX, rampY);
   } else {
-    // Secret Lab (251-300): Teleporter portals combining earlier mechanics
-    const vaultX = 620 + Math.round(rng() * 60);
-    walls.push({ x: vaultX, y: 28, w: 36, h: FLOOR_Y - 28, kind: 'bulkhead' });
+    // Secret Lab (251-300): fortified teleporter vaults combining shields, moving blockers, crates & glass
+    const vaultX = 600 + Math.round(rng() * 60);
+    walls.push({ x: vaultX, y: 28, w: 38, h: FLOOR_Y - 28, kind: 'bulkhead' });
 
-    // Entry portal on left side, exit portal inside locked vault pointing down/right at zombies!
-    const inX = 430 + Math.round(rng() * 90);
-    const inY = 230 + Math.round(rng() * 180);
-    const outX = vaultX + 170;
-    const outY = 180 + Math.round(rng() * 60);
+    const inX = 415 + Math.round(rng() * 80);
+    const inY = 220 + Math.round(rng() * 190);
+    const outX = vaultX + 165;
+    const outY = 175 + Math.round(rng() * 55);
 
     portals.push(
-      { id: `p_in_${id}`, x: inX, y: inY, r: 28, pairId: `p_out_${id}`, color: 'teal' },
-      { id: `p_out_${id}`, x: outX, y: outY, r: 28, pairId: `p_in_${id}`, color: 'amber' }
+      { id: `p_in_${id}`, x: inX, y: inY, r: 26, pairId: `p_out_${id}`, color: 'teal' },
+      { id: `p_out_${id}`, x: outX, y: outY, r: 26, pairId: `p_in_${id}`, color: 'amber' }
     );
 
-    // Optional glass inside the vault + ramp on right side
-    glass.push({ x: outX + 110, y: 400, w: 18, h: FLOOR_Y - 400, hp: 1 });
+    // Moving guard platform in front of entry portal!
+    movingPlatforms.push({
+      x: inX - 90,
+      y: 340,
+      w: 22,
+      h: 120,
+      ax: inX - 90,
+      ay: 160,
+      bx: inX - 90,
+      by: 470,
+      speed: 95 + tier * 14,
+      phase: rng() * 3,
+    });
+
+    glass.push({ x: outX + 105, y: 390, w: 18, h: FLOOR_Y - 390, hp: 1 });
     ramps.push({ x1: 1020, y1: 140, x2: 1160, y2: 280, thickness: 18 });
 
     if (idxInChapter % 2 === 0) {
       barrels.push({ x: outX + 180, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: outX + 90, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
-      zombies.push({ x: Math.min(1180, outX + 240), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
+      zombies.push({ x: outX + 86, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 1 });
+      zombies.push({ x: Math.min(1180, outX + 245), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
+      zombies.push({ x: vaultX + 75, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
     } else {
-      crates.push({ x: outX + 100, y: 280, w: 76, h: 56, hanging: true, ropeTopY: 28 });
-      barrels.push({ x: outX + 240, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
-      zombies.push({ x: outX + 135, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 0 });
+      crates.push({ x: outX + 95, y: 280, w: 76, h: 56, hanging: true, ropeTopY: 28 });
+      barrels.push({ x: outX + 235, y: FLOOR_Y - BARREL_DEFAULT_RADIUS });
+      zombies.push({ x: outX + 132, y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, shielded: true, shieldDir: 'left', variant: 0 });
       zombies.push({ x: Math.min(1180, outX + 295), y: FLOOR_Y - ZOMBIE_DEFAULT_RADIUS, variant: 2 });
-    }
-
-    if (tier >= 2) {
-      movingPlatforms.push({
-        x: 360,
-        y: 520,
-        w: 110,
-        h: 20,
-        ax: 300,
-        ay: 520,
-        bx: 470,
-        by: 520,
-        speed: 85,
-        phase: rng() * 3,
-      });
     }
 
     hintAngle = aimAngleDeg(shoulderX, shoulderY, inX, inY);
